@@ -7,6 +7,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -19,6 +21,7 @@ type Config struct {
 	TrustedCIDRs          []string `json:"trustedCIDRs,omitempty"`
 	RefreshInterval       string   `json:"refreshInterval,omitempty"`
 	OverwriteForwardedFor bool     `json:"overwriteForwardedFor,omitempty"`
+	ExcludeHosts          []string `json:"excludeHosts,omitempty"`
 }
 
 func CreateConfig() *Config {
@@ -32,6 +35,7 @@ func CreateConfig() *Config {
 type Cloudflare struct {
 	next                  http.Handler
 	name                  string
+	excludeHosts          []string
 	checker               ipChecker
 	overwriteForwardedFor bool
 }
@@ -45,6 +49,7 @@ func New(ctx context.Context, next http.Handler, config *Config, name string) (h
 		next:                  next,
 		name:                  name,
 		overwriteForwardedFor: config.OverwriteForwardedFor,
+		excludeHosts:          config.ExcludeHosts,
 	}
 
 	if len(config.TrustedCIDRs) > 0 {
@@ -105,6 +110,12 @@ func (c *Cloudflare) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	host := getHost(r)
+	if slices.Contains(c.excludeHosts, host) {
+		c.next.ServeHTTP(w, r)
+		return
+	}
+
 	allow, err := c.checker.CheckIP(r.Context(), sip)
 	if err != nil {
 		log.Println(err)
@@ -140,4 +151,13 @@ func overwriteForwardedFor(r *http.Request) error {
 
 	r.Header.Set("X-Forwarded-For", ip)
 	return nil
+}
+
+func getHost(req *http.Request) string {
+	host, _, err := net.SplitHostPort(req.Host)
+	if err != nil {
+		host = req.Host
+	}
+
+	return strings.TrimSpace(host)
 }

@@ -18,6 +18,7 @@ Traefik plugin to handle traffic coming from Cloudflare.
 | `trustedCIDRs`          | `[]string`      | `[]`    | Requests coming from a source not matching any of these CIDRs will be terminated with a 403. If empty, it is populated with Cloudflare's CIDRs. |
 | `refreshInterval`       | `time.Duration` | `24h`   | When `trustedCIDRs` is empty, Cloudflare's CIDRs will be refreshed after this duration. Using a value of 0 seconds disables the refresh.        |
 | `overwriteForwardedFor` | `bool`          | `true`  | When `true`, the request's `X-Forwarded-For` header is replaced by the content of the `CF-Connecting-IP` header.                                |
+| `excludeHosts` | `[]string`      | `[]`    | Matching request hosts will not be subject to the cloudflare filter, allowing for host based exclusions |
 
 ### Traefik static configuration
 

@@ -27,7 +27,7 @@ experimental:
   plugins:
     cloudflare:
       moduleName: github.com/Desuuuu/traefik-cloudflare-plugin
-      version: v1.0.0
+      version: v1.1.0
 ```
 
 ### Dynamic configuration

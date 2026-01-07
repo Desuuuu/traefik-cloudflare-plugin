@@ -308,6 +308,58 @@ func TestCloudflare(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, res.StatusCode)
 		})
 	})
+
+	t.Run("exclude hosts", func(t *testing.T) {
+		cfg := cloudflare.CreateConfig()
+		cfg.TrustedCIDRs = []string{"172.16.0.0/12"}
+		cfg.ExcludeHosts = []string{"pass-through.example.com"}
+		cfg.OverwriteForwardedFor = false
+
+		ctx := context.Background()
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+
+		handler, err := cloudflare.New(ctx, next, cfg, "cloudflare")
+		require.NoError(t, err)
+
+		t.Run("cloudflare proxy valid", func(t *testing.T) {
+			req := &http.Request{
+				Host:       "example.com",
+				RemoteAddr: "172.16.1.1:42",
+			}
+
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+
+			res := rr.Result()
+			require.Equal(t, http.StatusOK, res.StatusCode)
+		})
+
+		t.Run("cloudflare proxy forbidden", func(t *testing.T) {
+			req := &http.Request{
+				Host:       "example.com",
+				RemoteAddr: "8.8.1.1:42",
+			}
+
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+
+			res := rr.Result()
+			require.Equal(t, http.StatusForbidden, res.StatusCode)
+		})
+
+		t.Run("excluded host", func(t *testing.T) {
+			req := &http.Request{
+				Host:       "pass-through.example.com",
+				RemoteAddr: "8.8.1.1:42",
+			}
+
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+
+			res := rr.Result()
+			require.Equal(t, http.StatusOK, res.StatusCode)
+		})
+	})
 }
 
 func ptime(t time.Time) *time.Time {
